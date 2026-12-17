@@ -1,0 +1,24 @@
+name: tofu
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        dir: [modules/kind-cluster, modules/argocd-bootstrap, envs/local]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version_file: .opentofu-version
+      - run: tofu fmt -check -recursive
+      - run: tofu -chdir=${{ matrix.dir }} init -backend=false
+      - run: tofu -chdir=${{ matrix.dir }} validate
