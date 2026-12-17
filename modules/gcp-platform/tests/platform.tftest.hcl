@@ -1,0 +1,56 @@
+# Runs offline: tofu -chdir=modules/gcp-platform test
+mock_provider "google" {
+  mock_data "google_project" {
+    defaults = {
+      number = "123456789"
+    }
+  }
+}
+
+variables {
+  project_id      = "demo"
+  bucket_location = "us-central1"
+  workload_pool   = "demo.svc.id.goog"
+}
+
+run "defaults" {
+  command = plan
+
+  assert {
+    condition     = google_storage_bucket.this["storage"].name == "flyerbase-storage-demo"
+    error_message = "bucket name should be name-purpose-project"
+  }
+
+  assert {
+    condition     = google_storage_bucket_iam_member.ksa["storage|flyerbase-system/storage-api|writer"].member == "principal://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/demo.svc.id.goog/subject/ns/flyerbase-system/sa/storage-api"
+    error_message = "writer binding should target the KSA principal"
+  }
+
+  assert {
+    condition     = google_storage_bucket_iam_member.ksa["events-archive|flyerbase-system/projection-rebuilder|reader"].role == "roles/storage.objectViewer"
+    error_message = "readers get objectViewer"
+  }
+
+  assert {
+    condition     = length(google_dns_managed_zone.this) == 0 && length(google_dns_managed_zone_iam_member.ksa) == 0
+    error_message = "no DNS without dns_domain"
+  }
+}
+
+run "with_dns" {
+  command = plan
+
+  variables {
+    dns_domain = "dev.flyerbase.example."
+  }
+
+  assert {
+    condition     = google_dns_managed_zone.this[0].dns_name == "dev.flyerbase.example." && google_dns_managed_zone.this[0].name == "dev-flyerbase-example"
+    error_message = "zone name and dns_name"
+  }
+
+  assert {
+    condition     = length(google_dns_managed_zone_iam_member.ksa) == 2
+    error_message = "external-dns and cert-manager both get zone access"
+  }
+}

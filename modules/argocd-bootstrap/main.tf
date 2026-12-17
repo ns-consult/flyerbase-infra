@@ -11,6 +11,21 @@ resource "helm_release" "argocd" {
   chart            = "argo-cd"
   version          = var.argocd_chart_version
   wait             = true
+
+  # Registers the cluster Argo CD runs in as a labelled, annotated cluster secret,
+  # so ApplicationSets can read cloud facts (bucket names, DNS zone) from it.
+  values = length(var.cluster_annotations) + length(var.cluster_labels) == 0 ? [] : [yamlencode({
+    configs = {
+      clusterCredentials = {
+        (var.cluster_name) = {
+          server      = "https://kubernetes.default.svc"
+          labels      = var.cluster_labels
+          annotations = var.cluster_annotations
+          config      = { tlsClientConfig = { insecure = false } }
+        }
+      }
+    }
+  })]
 }
 
 resource "helm_release" "root_app" {

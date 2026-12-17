@@ -21,11 +21,16 @@ repo did not create.
 ## Layout
 
 ```
+bootstrap/            one-time GCP setup: state bucket, KMS key, GitHub OIDC
 modules/
   kind-cluster/       local cluster in Docker
+  gke-cluster/        GKE Standard: private Spot nodes, Dataplane V2, Workload Identity
+  gcp-platform/       buckets, Cloud DNS zone, IAM for Kubernetes service accounts
+  github-oidc/        Workload Identity Federation for GitHub Actions
   argocd-bootstrap/   Argo CD plus the root Application
 envs/
   local/              kind + Argo CD on your laptop
+  dev/                shared dev on GKE: zonal, Spot, state in GCS encrypted with KMS
 ```
 
 Every cluster module returns the same outputs (`name`, `endpoint`,
@@ -45,7 +50,32 @@ kubectl -n argocd get pods
 
 Tear down with `tofu -chdir=envs/local destroy`.
 
+## Google Cloud dev environment
+
+1. Run [`bootstrap/`](bootstrap/README.md) once in the project.
+2. Copy `envs/dev/dev.tfvars.example` to `envs/dev/dev.tfvars` and fill it in.
+3. `tofu -chdir=envs/dev init -var-file=dev.tfvars && tofu -chdir=envs/dev apply -var-file=dev.tfvars`
+
+After that, CI takes over: pull requests get a `tofu plan` comment, and merges to
+`main` apply through the protected `dev` GitHub environment. Both authenticate
+with GitHub OIDC, so there are no service account keys anywhere.
+
+Cost profile for dev: one zonal cluster (the GKE free tier covers one zonal
+control plane per billing account), three `e2-standard-4` Spot nodes, Cloud NAT,
+and buckets in the cluster's region. Spot nodes can all be reclaimed at once, so
+dev data must survive a full restart.
+
+Argo CD gets the cloud facts it needs (bucket names, DNS zone) as annotations on
+its in-cluster cluster secret, so ApplicationSets in the flyerbase repo can read
+them with the cluster generator instead of hard-coding them.
+
 ## State
 
-`envs/local` keeps local state. Shared environments will use a remote backend
-with state encryption, which OpenTofu supports natively. See the issues.
+`envs/local` keeps local state. `envs/dev` keeps state in GCS (native locking)
+and encrypts it with OpenTofu state encryption, using a data key wrapped by
+Cloud KMS. Plans are encrypted the same way.
+
+## Tests
+
+`tofu -chdir=modules/gke-cluster test` and `tofu -chdir=modules/gcp-platform test`
+run offline against mocked providers. CI runs them with `validate`.

@@ -1,0 +1,7 @@
+# Copy to dev.tfvars and fill in from the bootstrap outputs.
+project_id    = "my-flyerbase-dev"
+region        = "us-central1"
+zone          = "us-central1-a"
+state_bucket  = "my-flyerbase-dev-tofu-state"
+state_kms_key = "projects/my-flyerbase-dev/locations/us-central1/keyRings/tofu-state/cryptoKeys/tofu-state"
+# dns_domain  = "dev.flyerbase.example"

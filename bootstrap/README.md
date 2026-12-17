@@ -1,0 +1,53 @@
+# bootstrap
+
+One-time setup for a Google Cloud project. Run it once, by hand, as a project
+Owner. Everything after this runs from CI with no stored keys.
+
+It creates:
+
+- the APIs the other roots need
+- `PROJECT-tofu-state`, a versioned GCS bucket for state; the `gcs` backend locks natively
+- Cloud KMS key `tofu-state` (90-day rotation) for OpenTofu state encryption
+- a Workload Identity Federation pool for GitHub Actions, and two service accounts:
+  `tofu-plan` (read-only, any workflow in this repo) and `tofu-apply` (only jobs in the
+  protected `dev` GitHub environment)
+
+## Steps
+
+```sh
+gcloud auth application-default login
+cat > bootstrap/terraform.tfvars <<VARS
+project_id           = "YOUR-PROJECT"
+region               = "us-central1"
+github_repository_id = "$(gh api repos/ns-consult/flyerbase-infra --jq .id)"
+VARS
+tofu -chdir=bootstrap init
+tofu -chdir=bootstrap apply
+tofu -chdir=bootstrap output github_variables
+```
+
+Then, in GitHub:
+
+1. Add each `github_variables` value as a repository Actions variable, plus
+   `GCP_ZONE` (for example `us-central1-a`) and optionally `DEV_DNS_DOMAIN`.
+2. Create the `dev` environment with required reviewers. Only jobs bound to it can
+   impersonate `tofu-apply`.
+
+## Move this root's state into the bucket
+
+State starts local (`bootstrap/terraform.tfstate`, git-ignored). It holds no
+secrets, but keep it safe. After the first apply, add `bootstrap/backend.tf`:
+
+```hcl
+terraform {
+  backend "gcs" {
+    bucket = "YOUR-PROJECT-tofu-state"
+    prefix = "bootstrap"
+  }
+}
+```
+
+and run `tofu -chdir=bootstrap init -migrate-state`.
+
+The bucket and KMS key have `prevent_destroy`. Destroying the key would make
+every encrypted state file unreadable.

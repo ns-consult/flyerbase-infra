@@ -1,0 +1,74 @@
+variable "project_id" {
+  type = string
+}
+
+variable "name" {
+  description = "Prefix for bucket names. Bucket names are global, so the project id is appended too."
+  type        = string
+  default     = "flyerbase"
+}
+
+variable "bucket_location" {
+  description = "Bucket location: a region (cheapest, matches the cluster) or a multi-region such as US."
+  type        = string
+}
+
+variable "workload_pool" {
+  description = "The cluster's Workload Identity pool, PROJECT.svc.id.goog, from the cluster module."
+  type        = string
+}
+
+variable "buckets" {
+  description = <<-EOT
+    Buckets to create, keyed by purpose. Each lists the Kubernetes service accounts
+    (namespace/name) that get object access through Workload Identity, and an optional
+    lifecycle rule that moves objects to a colder storage class after some days.
+  EOT
+  type = map(object({
+    storage_class  = optional(string, "STANDARD")
+    versioning     = optional(bool, false)
+    writers        = optional(list(string), [])
+    readers        = optional(list(string), [])
+    coldline_after = optional(number)
+    delete_after   = optional(number)
+  }))
+  default = {
+    # The cold tier of the event log: JetStream streams archived as Parquet / Iceberg.
+    events-archive = {
+      writers        = ["flyerbase-system/event-archiver"]
+      readers        = ["flyerbase-system/projection-rebuilder"]
+      coldline_after = 90
+    }
+    # User files behind the Flyerbase Storage API.
+    storage = {
+      versioning = true
+      writers    = ["flyerbase-system/storage-api"]
+    }
+  }
+}
+
+variable "force_destroy" {
+  description = "Let tofu destroy non-empty buckets. Only for throwaway environments."
+  type        = bool
+  default     = false
+}
+
+variable "dns_domain" {
+  description = "Domain for a Cloud DNS public zone, such as dev.flyerbase.example. Null skips DNS. Delegate it by adding the name_servers output as NS records at the parent."
+  type        = string
+  default     = null
+}
+
+variable "dns_admins" {
+  description = "Kubernetes service accounts (namespace/name) that manage records in the zone through Workload Identity."
+  type        = list(string)
+  default = [
+    "external-dns/external-dns",
+    "cert-manager/cert-manager",
+  ]
+}
+
+variable "labels" {
+  type    = map(string)
+  default = {}
+}
