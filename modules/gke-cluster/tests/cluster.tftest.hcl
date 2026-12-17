@@ -1,0 +1,65 @@
+# Runs offline: tofu -chdir=modules/gke-cluster test
+mock_provider "google" {
+  mock_resource "google_container_cluster" {
+    defaults = {
+      master_auth = {
+        cluster_ca_certificate = "LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0t"
+      }
+    }
+  }
+  mock_resource "google_service_account" {
+    defaults = {
+      email  = "flyerbase-nodes@demo.iam.gserviceaccount.com"
+      member = "serviceAccount:flyerbase-nodes@demo.iam.gserviceaccount.com"
+    }
+  }
+  mock_data "google_client_config" {
+    defaults = {
+      access_token = "token"
+    }
+  }
+}
+
+variables {
+  project_id = "demo"
+  region     = "us-central1"
+  location   = "us-central1-a"
+}
+
+run "zonal_spot_dev" {
+  command = plan
+
+  assert {
+    condition     = google_container_node_pool.default.node_config[0].spot && google_container_node_pool.default.autoscaling[0].min_node_count == 3
+    error_message = "dev defaults: Spot, three nodes minimum"
+  }
+
+  assert {
+    condition     = google_container_cluster.this.private_cluster_config[0].enable_private_nodes
+    error_message = "nodes are private"
+  }
+
+  assert {
+    condition     = google_container_cluster.this.workload_identity_config[0].workload_pool == "demo.svc.id.goog"
+    error_message = "Workload Identity is on"
+  }
+
+  assert {
+    condition     = output.client_auth.token == "token" && output.client_auth.client_certificate == null
+    error_message = "shared output contract: token auth, no client certificate"
+  }
+}
+
+run "regional_on_demand" {
+  command = plan
+
+  variables {
+    location = "us-central1"
+    spot     = false
+  }
+
+  assert {
+    condition     = !google_container_node_pool.default.node_config[0].spot && google_container_cluster.this.location == "us-central1"
+    error_message = "regional on-demand variant"
+  }
+}

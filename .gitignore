@@ -6,3 +6,4 @@ crash.log
 *.auto.tfvars
 .terraform.tfstate.lock.info
 kubeconfig*
+*.tfvars

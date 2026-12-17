@@ -1,0 +1,117 @@
+# Google Cloud resources the platform needs outside the cluster:
+# buckets, a DNS zone, and IAM for Kubernetes service accounts.
+#
+# IAM goes straight to Kubernetes service accounts through Workload Identity
+# Federation for GKE principals, so there are no Google service accounts to
+# impersonate and no keys. A pod running as KSA "storage-api" in namespace
+# "flyerbase-system" gets exactly the bucket roles listed for it here.
+
+data "google_project" "this" {
+  project_id = var.project_id
+}
+
+locals {
+  labels = merge({ app = "flyerbase", managed-by = "opentofu" }, var.labels)
+
+  # principal://iam.googleapis.com/projects/NUMBER/locations/global/workloadIdentityPools/POOL/subject/ns/NS/sa/KSA
+  principal_prefix = "principal://iam.googleapis.com/projects/${data.google_project.this.number}/locations/global/workloadIdentityPools/${var.workload_pool}/subject"
+
+  ksa_principal = { for ksa in distinct(flatten([
+    for b in var.buckets : concat(b.writers, b.readers)
+  ])) : ksa => "${local.principal_prefix}/ns/${split("/", ksa)[0]}/sa/${split("/", ksa)[1]}" }
+
+  bucket_bindings = merge([
+    for key, b in var.buckets : merge(
+      { for ksa in b.writers : "${key}|${ksa}|writer" => { bucket = key, ksa = ksa, role = "roles/storage.objectUser" } },
+      { for ksa in b.readers : "${key}|${ksa}|reader" => { bucket = key, ksa = ksa, role = "roles/storage.objectViewer" } },
+    )
+  ]...)
+}
+
+resource "google_storage_bucket" "this" {
+  for_each = var.buckets
+
+  project                     = var.project_id
+  name                        = "${var.name}-${each.key}-${var.project_id}"
+  location                    = var.bucket_location
+  storage_class               = each.value.storage_class
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+  force_destroy               = var.force_destroy
+  labels                      = local.labels
+
+  versioning {
+    enabled = each.value.versioning
+  }
+
+  dynamic "lifecycle_rule" {
+    for_each = each.value.coldline_after == null ? [] : [each.value.coldline_after]
+    content {
+      condition {
+        age = lifecycle_rule.value
+      }
+      action {
+        type          = "SetStorageClass"
+        storage_class = "COLDLINE"
+      }
+    }
+  }
+
+  dynamic "lifecycle_rule" {
+    for_each = each.value.delete_after == null ? [] : [each.value.delete_after]
+    content {
+      condition {
+        age = lifecycle_rule.value
+      }
+      action {
+        type = "Delete"
+      }
+    }
+  }
+
+  # Keep old versions from piling up in versioned buckets.
+  dynamic "lifecycle_rule" {
+    for_each = each.value.versioning ? [1] : []
+    content {
+      condition {
+        days_since_noncurrent_time = 30
+      }
+      action {
+        type = "Delete"
+      }
+    }
+  }
+}
+
+resource "google_storage_bucket_iam_member" "ksa" {
+  for_each = local.bucket_bindings
+
+  bucket = google_storage_bucket.this[each.value.bucket].name
+  role   = each.value.role
+  member = local.ksa_principal[each.value.ksa]
+}
+
+resource "google_dns_managed_zone" "this" {
+  count = var.dns_domain == null ? 0 : 1
+
+  project     = var.project_id
+  name        = replace(trimsuffix(var.dns_domain, "."), ".", "-")
+  dns_name    = "${trimsuffix(var.dns_domain, ".")}."
+  description = "Flyerbase records managed by ExternalDNS and cert-manager"
+  labels      = local.labels
+
+  dnssec_config {
+    state = "on"
+  }
+}
+
+# Zone-scoped roles/dns.admin is enough for ExternalDNS and for cert-manager's
+# DNS-01 solver, which only touch records in this zone.
+resource "google_dns_managed_zone_iam_member" "ksa" {
+  for_each = var.dns_domain == null ? toset([]) : toset(var.dns_admins)
+
+  project      = var.project_id
+  managed_zone = google_dns_managed_zone.this[0].name
+  role         = "roles/dns.admin"
+  member       = "${local.principal_prefix}/ns/${split("/", each.value)[0]}/sa/${split("/", each.value)[1]}"
+}

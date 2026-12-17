@@ -26,3 +26,21 @@ variable "platform_repo_path" {
   type        = string
   default     = "deploy/argocd"
 }
+
+variable "cluster_name" {
+  description = "Name of the in-cluster destination in Argo CD."
+  type        = string
+  default     = "in-cluster"
+}
+
+variable "cluster_labels" {
+  description = "Labels on the in-cluster cluster secret, for ApplicationSet cluster generator selectors (for example env = dev)."
+  type        = map(string)
+  default     = {}
+}
+
+variable "cluster_annotations" {
+  description = "Annotations on the in-cluster cluster secret. Cloud modules pass bucket names and DNS facts here."
+  type        = map(string)
+  default     = {}
+}

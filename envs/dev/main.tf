@@ -1,0 +1,99 @@
+# Shared dev environment on Google Cloud: zonal GKE on Spot nodes, platform
+# buckets and DNS, then Argo CD, which takes over from there.
+#
+#   tofu -chdir=envs/dev init -var-file=dev.tfvars
+#   tofu -chdir=envs/dev plan -var-file=dev.tfvars
+#
+# State lives in GCS (native locking) and is encrypted by OpenTofu with a data
+# key wrapped by Cloud KMS. Both come from ../../bootstrap. Backend and
+# encryption settings use variables, which OpenTofu evaluates early.
+
+terraform {
+  required_version = ">= 1.9"
+  required_providers {
+    google = {
+      source  = "hashicorp/google"
+      version = "~> 8.0"
+    }
+    helm = {
+      source  = "hashicorp/helm"
+      version = "~> 3.0"
+    }
+  }
+
+  backend "gcs" {
+    bucket = var.state_bucket
+    prefix = "envs/dev"
+  }
+
+  encryption {
+    key_provider "gcp_kms" "state" {
+      kms_encryption_key = var.state_kms_key
+      key_length         = 32
+    }
+
+    method "aes_gcm" "state" {
+      keys = key_provider.gcp_kms.state
+    }
+
+    state {
+      method   = method.aes_gcm.state
+      enforced = true
+    }
+
+    plan {
+      method   = method.aes_gcm.state
+      enforced = true
+    }
+  }
+}
+
+provider "google" {
+  project = var.project_id
+  region  = var.region
+}
+
+module "cluster" {
+  source = "../../modules/gke-cluster"
+
+  project_id                 = var.project_id
+  name                       = var.name
+  region                     = var.region
+  location                   = var.zone
+  spot                       = true
+  node_count                 = 3
+  machine_type               = var.machine_type
+  master_authorized_networks = var.master_authorized_networks
+  deletion_protection        = false
+  labels                     = { env = "dev" }
+}
+
+module "platform" {
+  source = "../../modules/gcp-platform"
+
+  project_id      = var.project_id
+  name            = var.name
+  bucket_location = var.region
+  workload_pool   = module.cluster.workload_pool
+  dns_domain      = var.dns_domain == "" ? null : var.dns_domain
+  force_destroy   = true
+  labels          = { env = "dev" }
+}
+
+provider "helm" {
+  kubernetes = {
+    host                   = module.cluster.endpoint
+    cluster_ca_certificate = module.cluster.cluster_ca_certificate
+    token                  = module.cluster.client_auth.token
+  }
+}
+
+module "bootstrap" {
+  source = "../../modules/argocd-bootstrap"
+
+  platform_repo_url   = var.platform_repo_url
+  cluster_labels      = { "flyerbase.dev/env" = "dev" }
+  cluster_annotations = module.platform.cluster_annotations
+
+  depends_on = [module.cluster]
+}

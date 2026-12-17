@@ -1,0 +1,32 @@
+output "buckets" {
+  description = "Bucket names keyed by purpose."
+  value       = { for k, b in google_storage_bucket.this : k => b.name }
+}
+
+output "dns_zone" {
+  value = var.dns_domain == null ? null : google_dns_managed_zone.this[0].name
+}
+
+output "name_servers" {
+  description = "Add these as NS records for dns_domain at the parent zone to delegate it."
+  value       = var.dns_domain == null ? [] : google_dns_managed_zone.this[0].name_servers
+}
+
+output "cluster_annotations" {
+  description = <<-EOT
+    Facts the platform charts need, flattened for an Argo CD cluster secret's annotations.
+    ApplicationSets read them with the cluster generator, for example
+    {{ index .metadata.annotations "flyerbase.dev/bucket-storage" }}.
+  EOT
+  value = merge(
+    {
+      "flyerbase.dev/cloud"      = "gcp"
+      "flyerbase.dev/project-id" = var.project_id
+    },
+    { for k, b in google_storage_bucket.this : "flyerbase.dev/bucket-${k}" => b.name },
+    var.dns_domain == null ? {} : {
+      "flyerbase.dev/dns-domain" = trimsuffix(var.dns_domain, ".")
+      "flyerbase.dev/dns-zone"   = google_dns_managed_zone.this[0].name
+    },
+  )
+}
