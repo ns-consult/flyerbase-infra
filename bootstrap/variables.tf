@@ -23,3 +23,15 @@ variable "apply_environment" {
   type    = string
   default = "dev"
 }
+
+variable "image_repository" {
+  description = "GitHub repo (OWNER/NAME) whose main-branch workflows may push images to Artifact Registry."
+  type        = string
+  default     = "ns-consult/flyerbase"
+}
+
+variable "image_repository_id" {
+  description = "Numeric id of image_repository, from `gh api repos/OWNER/NAME --jq .id`. Pinning the id stops a renamed or recreated repo from inheriting access."
+  type        = string
+  default     = null
+}

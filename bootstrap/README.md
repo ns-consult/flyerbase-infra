@@ -11,6 +11,9 @@ It creates:
 - a Workload Identity Federation pool for GitHub Actions, and two service accounts:
   `tofu-plan` (read-only, any workflow in this repo) and `tofu-apply` (only jobs in the
   protected `dev` GitHub environment)
+- Artifact Registry repository `flyerbase` (Docker) and an `image-push` service account
+  that only the flyerbase repo's `main` branch workflows can use, through a second
+  provider in the same pool
 
 ## Steps
 
@@ -24,13 +27,16 @@ VARS
 tofu -chdir=bootstrap init
 tofu -chdir=bootstrap apply
 tofu -chdir=bootstrap output github_variables
+tofu -chdir=bootstrap output image_github_variables
 ```
 
 Then, in GitHub:
 
 1. Add each `github_variables` value as a repository Actions variable, plus
    `GCP_ZONE` (for example `us-central1-a`) and optionally `DEV_DNS_DOMAIN`.
-2. Create the `dev` environment with required reviewers. Only jobs bound to it can
+2. Add each `image_github_variables` value as an Actions variable on
+   ns-consult/flyerbase, for its image workflows.
+3. Create the `dev` environment with required reviewers. Only jobs bound to it can
    impersonate `tofu-apply`.
 
 ## Move this root's state into the bucket

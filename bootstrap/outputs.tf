@@ -19,3 +19,14 @@ output "github_variables" {
     GCP_APPLY_SERVICE_ACCOUNT      = module.github_oidc.apply_service_account
   }
 }
+
+output "image_github_variables" {
+  description = "Repository Actions variables for the flyerbase repo's image workflows."
+  value = {
+    GCP_PROJECT_ID                 = var.project_id
+    GCP_REGION                     = var.region
+    GCP_IMAGE_REPOSITORY           = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.images.repository_id}"
+    GCP_WORKLOAD_IDENTITY_PROVIDER = google_iam_workload_identity_pool_provider.images.name
+    GCP_IMAGE_SERVICE_ACCOUNT      = google_service_account.image_push.email
+  }
+}
