@@ -48,7 +48,7 @@ variable "dns_domain" {
 }
 
 variable "platform_repo_url" {
-  description = "Git URL Argo CD syncs from. Null until flyerbase has deploy/argocd and repo credentials (#6)."
+  description = "Git URL Argo CD syncs deploy/argocd from. The repo is private, so Argo CD reads it over SSH with a read-only deploy key (see envs/dev/README.md, #6)."
   type        = string
-  default     = null
+  default     = "git@github.com:ns-consult/flyerbase.git"
 }

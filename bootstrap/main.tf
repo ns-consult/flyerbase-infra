@@ -26,6 +26,7 @@ provider "google" {
 
 locals {
   apis = [
+    "artifactregistry.googleapis.com",
     "cloudkms.googleapis.com",
     "cloudresourcemanager.googleapis.com",
     "compute.googleapis.com",
