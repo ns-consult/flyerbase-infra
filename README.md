@@ -50,6 +50,11 @@ kubectl -n argocd get pods
 
 Tear down with `tofu -chdir=envs/local destroy`.
 
+The flyerbase repo's `make dev-up` creates the same cluster (name, ports, nodes and
+node image) without Argo CD, for a faster inner loop, and installs the platform
+directly. Either path works; `make dev-up` reuses a `flyerbase` cluster made here.
+See [docs/dev.md](https://github.com/ns-consult/flyerbase/blob/main/docs/dev.md).
+
 ## Google Cloud dev environment
 
 1. Run [`bootstrap/`](bootstrap/README.md) once in the project.
