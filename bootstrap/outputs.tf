@@ -30,3 +30,12 @@ output "image_github_variables" {
     GCP_IMAGE_SERVICE_ACCOUNT      = google_service_account.image_push.email
   }
 }
+
+output "model_eval_github_variables" {
+  description = "Repository Actions variables for the flyerbase repo's live model eval workflow."
+  value = {
+    GCP_PROJECT_ID                 = var.project_id
+    GCP_MODEL_EVAL_PROVIDER        = google_iam_workload_identity_pool_provider.model_eval.name
+    GCP_MODEL_EVAL_SERVICE_ACCOUNT = google_service_account.model_eval.email
+  }
+}

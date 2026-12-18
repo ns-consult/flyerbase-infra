@@ -68,6 +68,12 @@ variable "dns_admins" {
   ]
 }
 
+variable "vertex_users" {
+  description = "Kubernetes service accounts (namespace/name) that may call Vertex AI models through Workload Identity: the model gateway."
+  type        = list(string)
+  default     = ["flyerbase-system/modelgw"]
+}
+
 variable "labels" {
   type    = map(string)
   default = {}
