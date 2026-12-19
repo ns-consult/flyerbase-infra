@@ -68,7 +68,10 @@ jobs:
       - id: plan
         run: |
           set +e
-          tofu -chdir=envs/dev plan -input=false -no-color -lock-timeout=5m > plan.txt 2>&1
+          # The plan account can't read Helm's release secrets in the argocd
+          # namespace, so it would always report Argo CD as missing. Leave that
+          # module out of PR plans; apply-dev still manages it.
+          tofu -chdir=envs/dev plan -input=false -no-color -lock-timeout=5m -exclude=module.bootstrap > plan.txt 2>&1
           rc=$?
           grep -E '^(Plan:|No changes\.)' plan.txt || true
           if [ $rc -ne 0 ]; then grep -A3 '^Error:' plan.txt || true; fi
