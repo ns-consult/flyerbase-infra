@@ -78,6 +78,10 @@ module "platform" {
   dns_domain      = var.dns_domain == "" ? null : var.dns_domain
   force_destroy   = true
   labels          = { env = "dev" }
+
+  # The model gateway in flyerbase-system, plus the hosted flyer demo's own
+  # gateway (demo.flyer-base.com runs its agents on Gemini).
+  vertex_users = ["flyerbase-system/modelgw", "fb-demo-dev/modelgw"]
 }
 
 provider "helm" {
