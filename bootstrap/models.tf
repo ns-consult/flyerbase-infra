@@ -14,10 +14,12 @@ resource "google_iam_workload_identity_pool_provider" "model_eval" {
 
   attribute_condition = local.image_repo_condition
 
+  # Its own attribute names, never attribute.repository: principalSet
+  # bindings match across the whole pool, so mapping that attribute here
+  # would let any branch's token satisfy image-push's main-only trust.
   attribute_mapping = {
-    "google.subject"       = "assertion.sub"
-    "attribute.repository" = "assertion.repository"
-    "attribute.ref"        = "assertion.ref"
+    "google.subject"                  = "assertion.sub"
+    "attribute.model_eval_repository" = "assertion.repository"
   }
 
   oidc {
@@ -34,7 +36,7 @@ resource "google_service_account" "model_eval" {
 resource "google_service_account_iam_member" "model_eval" {
   service_account_id = google_service_account.model_eval.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principalSet://iam.googleapis.com/${module.github_oidc.pool_name}/attribute.repository/${var.image_repository}"
+  member             = "principalSet://iam.googleapis.com/${module.github_oidc.pool_name}/attribute.model_eval_repository/${var.image_repository}"
 }
 
 resource "google_project_iam_member" "model_eval" {
