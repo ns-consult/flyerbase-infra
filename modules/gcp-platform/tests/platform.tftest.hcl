@@ -32,6 +32,11 @@ run "defaults" {
   }
 
   assert {
+    condition     = google_project_iam_member.vertex["flyerbase-system/modelgw"].role == "roles/aiplatform.user" && google_project_iam_member.vertex["flyerbase-system/modelgw"].member == "principal://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/demo.svc.id.goog/subject/ns/flyerbase-system/sa/modelgw"
+    error_message = "the model gateway KSA calls Vertex AI"
+  }
+
+  assert {
     condition     = length(google_dns_managed_zone.this) == 0 && length(google_dns_managed_zone_iam_member.ksa) == 0
     error_message = "no DNS without dns_domain"
   }

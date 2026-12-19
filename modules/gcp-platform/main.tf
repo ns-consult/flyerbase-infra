@@ -115,3 +115,13 @@ resource "google_dns_managed_zone_iam_member" "ksa" {
   role         = "roles/dns.admin"
   member       = "${local.principal_prefix}/ns/${split("/", each.value)[0]}/sa/${split("/", each.value)[1]}"
 }
+
+# The model gateway is the only egress to model providers. On Google Cloud
+# it calls Gemini on Vertex AI as its own Kubernetes service account.
+resource "google_project_iam_member" "vertex" {
+  for_each = toset(var.vertex_users)
+
+  project = var.project_id
+  role    = "roles/aiplatform.user"
+  member  = "${local.principal_prefix}/ns/${split("/", each.value)[0]}/sa/${split("/", each.value)[1]}"
+}

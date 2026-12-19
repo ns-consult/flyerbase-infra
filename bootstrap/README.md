@@ -28,6 +28,7 @@ tofu -chdir=bootstrap init
 tofu -chdir=bootstrap apply
 tofu -chdir=bootstrap output github_variables
 tofu -chdir=bootstrap output image_github_variables
+tofu -chdir=bootstrap output model_eval_github_variables
 ```
 
 Then, in GitHub:
@@ -36,7 +37,10 @@ Then, in GitHub:
    `GCP_ZONE` (for example `us-central1-a`) and optionally `DEV_DNS_DOMAIN`.
 2. Add each `image_github_variables` value as an Actions variable on
    ns-consult/flyerbase, for its image workflows.
-3. Create the `dev` environment with required reviewers. Only jobs bound to it can
+3. Add `GCP_MODEL_EVAL_PROVIDER` and `GCP_MODEL_EVAL_SERVICE_ACCOUNT` from
+   `model_eval_github_variables` as Actions variables on ns-consult/flyerbase. Its
+   live model eval workflow then runs the agent tests against Gemini on Vertex AI.
+4. Create the `dev` environment with required reviewers. Only jobs bound to it can
    impersonate `tofu-apply`.
 
 ## Move this root's state into the bucket
