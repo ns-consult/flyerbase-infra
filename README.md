@@ -85,7 +85,7 @@ Cloud KMS. Plans are encrypted the same way.
 `tofu -chdir=modules/gke-cluster test` and `tofu -chdir=modules/gcp-platform test`
 run offline against mocked providers. CI runs them with `validate`.
 
-## Argo CD access to the private flyerbase repo
+## Argo CD access to the flyerbase repo
 
 The root Application reads `git@github.com:ns-consult/flyerbase.git` over SSH with a
 read-only GitHub deploy key. The private half lives only in the cluster, never in
@@ -102,4 +102,6 @@ kubectl -n argocd label secret repo-flyerbase argocd.argoproj.io/secret-type=rep
 rm argocd-deploy-key
 ```
 
-Deploy keys must be allowed in the org's member privileges.
+Deploy keys must be allowed in the org's member privileges. Once `flyerbase` is
+public, Argo CD can read it over HTTPS (`https://github.com/ns-consult/flyerbase.git`)
+with no key at all; the SSH key only matters while the repo is private.
