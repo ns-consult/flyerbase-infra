@@ -61,26 +61,26 @@ jobs:
           tofu_version_file: .opentofu-version
           tofu_wrapper: false
       - run: tofu -chdir=envs/dev init -input=false
+      # The repo is public, so job logs and PR comments are too. Keep the full plan
+      # (project number, bucket and account names) out of both: print only the
+      # summary line, and the error lines if the plan fails. Run the plan locally
+      # for the details.
       - id: plan
         run: |
-          set -o pipefail
-          tofu -chdir=envs/dev plan -input=false -no-color -lock-timeout=5m 2>&1 | tee plan.txt
-      - name: Comment plan on the PR
+          set +e
+          tofu -chdir=envs/dev plan -input=false -no-color -lock-timeout=5m > plan.txt 2>&1
+          rc=$?
+          grep -E '^(Plan:|No changes\.)' plan.txt || true
+          if [ $rc -ne 0 ]; then grep -A3 '^Error:' plan.txt || true; fi
+          exit $rc
+      - name: Comment plan summary on the PR
         if: always() && steps.plan.outcome != 'skipped'
         env:
           GH_TOKEN: ${{ github.token }}
           OUTCOME: ${{ steps.plan.outcome }}
         run: |
-          {
-            echo "### tofu plan: envs/dev (${OUTCOME})"
-            echo
-            echo '<details><summary>Show plan</summary>'
-            echo
-            echo '```'
-            tail -c 60000 plan.txt
-            echo '```'
-            echo '</details>'
-          } > comment.md
+          summary=$(grep -m1 -E '^(Plan:|No changes\.)' plan.txt 2>/dev/null || echo "Plan failed: see the job log.")
+          printf '### tofu plan: envs/dev (%s)\n\n%s\n' "$OUTCOME" "$summary" > comment.md
           gh api repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments -F body=@comment.md
 
   apply-dev:
@@ -112,4 +112,11 @@ jobs:
           tofu_version_file: .opentofu-version
           tofu_wrapper: false
       - run: tofu -chdir=envs/dev init -input=false
-      - run: tofu -chdir=envs/dev apply -input=false -auto-approve -lock-timeout=5m
+      # Same as the plan: keep resource details out of the public log.
+      - run: |
+          set +e
+          tofu -chdir=envs/dev apply -input=false -auto-approve -no-color -lock-timeout=5m > apply.txt 2>&1
+          rc=$?
+          grep -E '^(Plan:|No changes\.|Apply complete!)' apply.txt || true
+          if [ $rc -ne 0 ]; then grep -A3 '^Error:' apply.txt || true; fi
+          exit $rc
