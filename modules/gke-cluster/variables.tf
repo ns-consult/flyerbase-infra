@@ -116,3 +116,23 @@ variable "labels" {
   type        = map(string)
   default     = {}
 }
+
+variable "sandbox_pool" {
+  description = <<-EOT
+    A GKE Sandbox (gVisor) node pool for the pods that run agent-written code
+    (flyerbase ADR-0012). GKE then serves RuntimeClass gvisor and schedules
+    those pods only here. null means no pool. GKE Sandbox needs its own pool:
+    the default pool cannot run gVisor, and system pods cannot run on this one.
+  EOT
+  type = object({
+    machine_type   = optional(string, "e2-standard-2")
+    min_node_count = optional(number, 1)
+    max_node_count = optional(number, 3)
+  })
+  default = null
+
+  validation {
+    condition     = var.sandbox_pool == null || try(var.sandbox_pool.min_node_count >= 0 && var.sandbox_pool.max_node_count >= max(1, var.sandbox_pool.min_node_count), false)
+    error_message = "sandbox_pool: min_node_count >= 0 and max_node_count >= max(1, min_node_count)."
+  }
+}

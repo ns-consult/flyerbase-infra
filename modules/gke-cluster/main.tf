@@ -221,3 +221,61 @@ resource "google_container_node_pool" "default" {
     ignore_changes = [initial_node_count]
   }
 }
+
+# GKE Sandbox: nodes that run pods with runtimeClassName gvisor, for the code
+# agents write (flyerbase ADR-0012, issue #243). GKE taints these nodes
+# (sandbox.gke.io/runtime=gvisor) and the gvisor RuntimeClass carries the
+# matching toleration and node selector, so only sandboxed pods land here.
+resource "google_container_node_pool" "sandbox" {
+  count = var.sandbox_pool == null ? 0 : 1
+
+  project  = var.project_id
+  name     = "sandbox"
+  location = var.location
+  cluster  = google_container_cluster.this.name
+
+  initial_node_count = var.sandbox_pool.min_node_count
+
+  autoscaling {
+    min_node_count = var.sandbox_pool.min_node_count
+    max_node_count = var.sandbox_pool.max_node_count
+  }
+
+  management {
+    auto_repair  = true
+    auto_upgrade = true
+  }
+
+  upgrade_settings {
+    max_surge       = 1
+    max_unavailable = 0
+  }
+
+  node_config {
+    machine_type    = var.sandbox_pool.machine_type
+    spot            = var.spot
+    disk_size_gb    = var.disk_size_gb
+    disk_type       = var.disk_type
+    image_type      = "COS_CONTAINERD"
+    service_account = google_service_account.nodes.email
+    oauth_scopes    = ["https://www.googleapis.com/auth/cloud-platform"]
+    resource_labels = local.labels
+
+    sandbox_config {
+      type = "GVISOR"
+    }
+
+    workload_metadata_config {
+      mode = "GKE_METADATA"
+    }
+
+    shielded_instance_config {
+      enable_secure_boot          = true
+      enable_integrity_monitoring = true
+    }
+  }
+
+  lifecycle {
+    ignore_changes = [initial_node_count]
+  }
+}
