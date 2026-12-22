@@ -63,3 +63,40 @@ run "regional_on_demand" {
     error_message = "regional on-demand variant"
   }
 }
+
+run "no_sandbox_pool_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(google_container_node_pool.sandbox) == 0
+    error_message = "no GKE Sandbox pool unless asked for"
+  }
+}
+
+run "sandbox_pool" {
+  command = plan
+
+  variables {
+    sandbox_pool = { min_node_count = 0 }
+  }
+
+  assert {
+    condition     = google_container_node_pool.sandbox[0].node_config[0].sandbox_config[0].type == "GVISOR"
+    error_message = "sandbox pool runs gVisor"
+  }
+
+  assert {
+    condition     = google_container_node_pool.sandbox[0].autoscaling[0].min_node_count == 0 && google_container_node_pool.sandbox[0].node_config[0].machine_type == "e2-standard-2"
+    error_message = "sandbox pool takes its size and defaults"
+  }
+}
+
+run "sandbox_pool_rejects_bad_sizes" {
+  command = plan
+
+  variables {
+    sandbox_pool = { min_node_count = 2, max_node_count = 1 }
+  }
+
+  expect_failures = [var.sandbox_pool]
+}
