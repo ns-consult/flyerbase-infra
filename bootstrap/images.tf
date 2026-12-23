@@ -77,3 +77,18 @@ resource "google_artifact_registry_repository_iam_member" "image_push" {
   role       = "roles/artifactregistry.writer"
   member     = google_service_account.image_push.member
 }
+
+# Sigstore policy-controller in the cluster (flyerbase deploy/argocd/image-policy.yaml)
+# reads image signatures from this repository as its Kubernetes service account,
+# through Workload Identity Federation for GKE. Read-only.
+data "google_project" "this" {
+  project_id = var.project_id
+}
+
+resource "google_artifact_registry_repository_iam_member" "image_policy" {
+  project    = var.project_id
+  location   = google_artifact_registry_repository.images.location
+  repository = google_artifact_registry_repository.images.name
+  role       = "roles/artifactregistry.reader"
+  member     = "principal://iam.googleapis.com/projects/${data.google_project.this.number}/locations/global/workloadIdentityPools/${var.project_id}.svc.id.goog/subject/ns/cosign-system/sa/image-policy-policy-controller-webhook"
+}
