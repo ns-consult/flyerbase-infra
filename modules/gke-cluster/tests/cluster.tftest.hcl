@@ -89,6 +89,24 @@ run "sandbox_pool" {
     condition     = google_container_node_pool.sandbox[0].autoscaling[0].min_node_count == 0 && google_container_node_pool.sandbox[0].node_config[0].machine_type == "e2-standard-2"
     error_message = "sandbox pool takes its size and defaults"
   }
+
+  assert {
+    condition     = google_container_node_pool.sandbox[0].node_config[0].disk_size_gb == var.disk_size_gb
+    error_message = "sandbox nodes have the cluster's disk size unless told otherwise"
+  }
+}
+
+run "sandbox_pool_with_its_own_disk" {
+  command = plan
+
+  variables {
+    sandbox_pool = { disk_size_gb = 30 }
+  }
+
+  assert {
+    condition     = google_container_node_pool.sandbox[0].node_config[0].disk_size_gb == 30 && google_container_node_pool.default.node_config[0].disk_size_gb == var.disk_size_gb
+    error_message = "only the sandbox nodes get the other disk size"
+  }
 }
 
 run "sandbox_pool_rejects_bad_sizes" {

@@ -69,7 +69,8 @@ module "cluster" {
   # Agent-written code runs under gVisor here (flyerbase ADR-0012). One
   # small Spot node keeps the warm pool up; set min 0 to scale it away. Each
   # check of the shared problems desk takes a node, so max is how many run at once.
-  sandbox_pool = { machine_type = "e2-standard-2", min_node_count = 1, max_node_count = 4 }
+  # The small disks keep eight nodes within the region's 500 GB SSD quota.
+  sandbox_pool = { machine_type = "e2-standard-2", min_node_count = 1, max_node_count = 8, disk_size_gb = 30 }
 }
 
 module "platform" {
