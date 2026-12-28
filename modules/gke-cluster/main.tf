@@ -254,7 +254,7 @@ resource "google_container_node_pool" "sandbox" {
   node_config {
     machine_type    = var.sandbox_pool.machine_type
     spot            = var.spot
-    disk_size_gb    = var.disk_size_gb
+    disk_size_gb    = coalesce(var.sandbox_pool.disk_size_gb, var.disk_size_gb)
     disk_type       = var.disk_type
     image_type      = "COS_CONTAINERD"
     service_account = google_service_account.nodes.email

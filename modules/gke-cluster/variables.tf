@@ -128,6 +128,7 @@ variable "sandbox_pool" {
     machine_type   = optional(string, "e2-standard-2")
     min_node_count = optional(number, 1)
     max_node_count = optional(number, 3)
+    disk_size_gb   = optional(number) # the cluster's disk_size_gb if null
   })
   default = null
 
