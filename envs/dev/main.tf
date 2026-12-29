@@ -66,13 +66,14 @@ module "cluster" {
   master_authorized_networks = var.master_authorized_networks
   deletion_protection        = false
   labels                     = { env = "dev" }
-  # Agent-written code runs under gVisor here (flyerbase ADR-0012). One
-  # small Spot node keeps the warm pool up; set min 0 to scale it away. Each
-  # check of the shared problems desk takes a node, so max is how many run at once.
-  # The small disks keep eight nodes within the region's 500 GB SSD quota. T2D has
-  # a whole core for each vCPU, for a busy round of checks; e2-standard-2 is about
-  # a fifth cheaper and does for the one node that is always up.
-  sandbox_pool = { machine_type = "t2d-standard-2", min_node_count = 1, max_node_count = 8, disk_size_gb = 30 }
+  # Agent-written code runs under gVisor here (flyerbase ADR-0012). With no
+  # check at work no node is up, so the first check after a quiet time waits a
+  # few minutes for one (the checker gives it five). Each check of the shared
+  # problems desk takes a node, so max is how many run at once. The small disks
+  # keep eight nodes within the region's 500 GB SSD quota. T2D has a whole core
+  # for each vCPU, for a busy round of checks; e2-standard-2 is about a fifth
+  # cheaper.
+  sandbox_pool = { machine_type = "t2d-standard-2", min_node_count = 0, max_node_count = 8, disk_size_gb = 30 }
 }
 
 module "platform" {
