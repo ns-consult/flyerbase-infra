@@ -14,6 +14,8 @@ It creates:
 - Artifact Registry repository `flyerbase` (Docker) and an `image-push` service account
   that only the flyerbase repo's `main` branch workflows can use, through a second
   provider in the same pool
+- The same again for the hosted Flyerbase's dashboard: a repository `flyerbase-cloud` and
+  `hosted-image-push`, for the flyerbase-cloud repo only
 
 ## Steps
 
@@ -29,6 +31,7 @@ tofu -chdir=bootstrap apply
 tofu -chdir=bootstrap output github_variables
 tofu -chdir=bootstrap output image_github_variables
 tofu -chdir=bootstrap output model_eval_github_variables
+tofu -chdir=bootstrap output hosted_image_github_variables
 ```
 
 Then, in GitHub:
