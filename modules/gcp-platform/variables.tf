@@ -74,6 +74,22 @@ variable "vertex_users" {
   default     = ["flyerbase-system/modelgw"]
 }
 
+variable "workload_roles" {
+  description = "Roles on the project for Kubernetes service accounts, by namespace/name: for a function that calls Google's APIs (flyerbase docs/functions.md, \"A cloud identity\"). For a bucket use its writers and readers instead."
+  type        = map(list(string))
+  default     = {}
+
+  validation {
+    condition     = alltrue([for ksa in keys(var.workload_roles) : length(regexall("^[a-z0-9-]+/[a-z0-9.-]+$", ksa)) == 1])
+    error_message = "Name each service account as namespace/name."
+  }
+
+  validation {
+    condition     = length(setintersection(flatten(values(var.workload_roles)), ["roles/owner", "roles/editor"])) == 0
+    error_message = "Give a workload the roles that it needs, not roles/owner or roles/editor."
+  }
+}
+
 variable "labels" {
   type    = map(string)
   default = {}
