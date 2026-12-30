@@ -15,11 +15,14 @@ resource "google_dns_managed_zone" "apps" {
   labels      = { app = "flyerbase", env = "dev", managed-by = "opentofu" }
 }
 
-# The gateway of all public sites (Service kourier in kourier-system).
+# The gateway of all public sites (Service kourier in kourier-system). The name
+# itself is the dashboard's, and the apps are below it.
 resource "google_dns_record_set" "apps" {
+  for_each = toset(["", "*."])
+
   project      = var.project_id
   managed_zone = google_dns_managed_zone.apps.name
-  name         = "*.${google_dns_managed_zone.apps.dns_name}"
+  name         = "${each.value}${google_dns_managed_zone.apps.dns_name}"
   type         = "A"
   ttl          = 300
   rrdatas      = [var.gateway_address]
@@ -40,4 +43,9 @@ resource "google_dns_managed_zone_iam_member" "cert_manager" {
 output "apps_name_servers" {
   description = "Add these as NS records for \"built\" where the domain's DNS is."
   value       = google_dns_managed_zone.apps.name_servers
+}
+
+moved {
+  from = google_dns_record_set.apps
+  to   = google_dns_record_set.apps["*."]
 }
