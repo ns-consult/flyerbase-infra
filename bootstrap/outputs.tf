@@ -39,3 +39,13 @@ output "model_eval_github_variables" {
     GCP_MODEL_EVAL_SERVICE_ACCOUNT = google_service_account.model_eval.email
   }
 }
+
+output "hosted_image_github_variables" {
+  description = "Repository Actions variables for the flyerbase-cloud repo's image workflow."
+  value = {
+    GCP_REGION                     = var.region
+    GCP_IMAGE_REPOSITORY           = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.hosted.repository_id}"
+    GCP_WORKLOAD_IDENTITY_PROVIDER = google_iam_workload_identity_pool_provider.hosted_images.name
+    GCP_IMAGE_SERVICE_ACCOUNT      = google_service_account.hosted_image_push.email
+  }
+}
