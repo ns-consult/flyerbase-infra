@@ -45,5 +45,5 @@ variable "hosted_repository" {
 variable "hosted_repository_id" {
   description = "Numeric id of hosted_repository, like image_repository_id."
   type        = string
-  default     = null
+  default     = "1518448623"
 }
