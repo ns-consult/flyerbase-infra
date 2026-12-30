@@ -8,7 +8,7 @@ Decided by Nick (issue #1). The shared dev cluster runs on GKE. That sets the de
 |---|---|
 | Cluster | GKE Standard, 3 nodes minimum (#3). Dev is zonal on Spot nodes for cost; `location` takes a region for production |
 | OpenTofu state | GCS bucket with object versioning and native locking, plus OpenTofu state encryption with a Cloud KMS key (#2) |
-| Object storage | GCS buckets with IAM granted straight to Kubernetes service accounts. No HMAC keys; components use GCS-native clients (#4) |
+| Object storage | GCS buckets. Flyerbase uses them over the S3 API with an HMAC key ([below](#2026-12-30-s3-keys-for-the-buckets)); other clients get IAM straight to their Kubernetes service account (#4) |
 | Pod access to cloud | GKE Workload Identity Federation, no static keys (#4) |
 | CI to cloud | GitHub OIDC through Workload Identity Federation (#5) |
 | DNS | Cloud DNS zone for ExternalDNS and cert-manager (#4) |
@@ -32,3 +32,18 @@ Decided by Nick (issue #1). The shared dev cluster runs on GKE. That sets the de
 Known follow-up: PR plans refresh the Argo CD Helm releases, which needs read access
 to Helm release secrets in the `argocd` namespace. Grant `tofu-plan` a Kubernetes
 RoleBinding for that once the cluster exists.
+
+## 2026-12-30: S3 keys for the buckets
+
+The first decision was "no HMAC keys, native clients". Flyerbase decided the opposite in its
+[ADR-0007](https://github.com/ns-consult/flyerbase/blob/main/docs/adr/0007-object-store.md): one S3
+client for every store. So the module granted access that no service could use, and the chart asked
+for a Secret that nothing made (ns-consult/flyerbase#1207).
+
+- One service account, `flyerbase-s3`, has `roles/storage.objectUser` on the buckets with `s3`
+  and one HMAC key. It is one for all of them, because the archiver, which erases a person's
+  files on request, uses both buckets with the same key.
+- The key is in the OpenTofu state, which is encrypted with the Cloud KMS key.
+- A native client with Workload Identity would need no key. It would also be a second client for
+  Storage, hosting, the log archive and Iceberg to test and keep. Reopen this if an organization
+  policy (`storage.restrictAuthTypes`) forbids HMAC keys.

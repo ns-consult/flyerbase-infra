@@ -23,6 +23,8 @@ variable "buckets" {
     Buckets to create, keyed by purpose. Each lists the Kubernetes service accounts
     (namespace/name) that get object access through Workload Identity, and an optional
     lifecycle rule that moves objects to a colder storage class after some days.
+    s3 opens the bucket to clients that speak the S3 API: one service account with an
+    HMAC key (output s3_key) can use all buckets with s3 and nothing else.
   EOT
   type = map(object({
     storage_class  = optional(string, "STANDARD")
@@ -31,18 +33,18 @@ variable "buckets" {
     readers        = optional(list(string), [])
     coldline_after = optional(number)
     delete_after   = optional(number)
+    s3             = optional(bool, false)
   }))
   default = {
     # The cold tier of the event log: JetStream streams archived as Parquet / Iceberg.
     events-archive = {
-      writers        = ["flyerbase-system/event-archiver"]
-      readers        = ["flyerbase-system/projection-rebuilder"]
+      s3             = true
       coldline_after = 90
     }
-    # User files behind the Flyerbase Storage API.
+    # User files behind the Flyerbase Storage API, and hosted sites.
     storage = {
       versioning = true
-      writers    = ["flyerbase-system/storage-api"]
+      s3         = true
     }
   }
 }

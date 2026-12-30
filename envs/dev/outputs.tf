@@ -14,3 +14,8 @@ output "buckets" {
 output "name_servers" {
   value = module.platform.name_servers
 }
+
+output "s3_key" {
+  value     = module.platform.s3_key
+  sensitive = true
+}
