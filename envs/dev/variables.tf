@@ -52,3 +52,9 @@ variable "platform_repo_url" {
   type        = string
   default     = "git@github.com:ns-consult/flyerbase.git"
 }
+
+variable "gateway_address" {
+  description = "Public address of the gateway of all public sites. It is in public DNS too."
+  type        = string
+  default     = "34.26.96.247"
+}
