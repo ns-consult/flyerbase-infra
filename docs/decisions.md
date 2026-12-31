@@ -13,6 +13,18 @@ Decided by Nick (issue #1). The shared dev cluster runs on GKE. That sets the de
 | CI to cloud | GitHub OIDC through Workload Identity Federation (#5) |
 | DNS | Cloud DNS zone for ExternalDNS and cert-manager (#4) |
 
+## 2026-12-31: A production example, not a second environment
+
+`envs/production` is code to copy (flyerbase issue #1253). CI tests it offline and never
+applies it; the maintainers run one cluster, `envs/dev`.
+
+- Object versioning takes the place of Google's soft delete in its buckets. Both would add
+  up, and an erased person has to be gone after 30 days (flyerbase ADR-0014).
+- Only the bucket with Postgres backups has a retention. An erasure rewrites the event
+  archive, which a retention would hinder. The module asks for versioning with a retention,
+  because Barman writes a backup's `backup.info` twice.
+- The lock on the retention is off, since it can never be undone.
+
 ## 2026-12-17: GKE module details
 
 - Dev cluster is zonal with three Spot `e2-standard-4` nodes. A zonal control plane falls

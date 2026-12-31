@@ -33,7 +33,7 @@ resource "google_storage_bucket" "this" {
 
   project                     = var.project_id
   name                        = "${var.name}-${each.key}-${var.project_id}"
-  location                    = var.bucket_location
+  location                    = coalesce(each.value.location, var.bucket_location)
   storage_class               = each.value.storage_class
   uniform_bucket_level_access = true
   public_access_prevention    = "enforced"
@@ -42,6 +42,24 @@ resource "google_storage_bucket" "this" {
 
   versioning {
     enabled = each.value.versioning
+  }
+
+  # Without one the bucket has Google's default, seven days.
+  dynamic "soft_delete_policy" {
+    for_each = each.value.soft_delete_days == null ? [] : [each.value.soft_delete_days]
+    content {
+      retention_duration_seconds = soft_delete_policy.value * 86400
+    }
+  }
+
+  # Nobody can delete an object for good before it is this old. Locked, not even
+  # the owner of the project can shorten or remove the rule, ever.
+  dynamic "retention_policy" {
+    for_each = each.value.retention_days == null ? [] : [each.value.retention_days]
+    content {
+      retention_period = retention_policy.value * 86400
+      is_locked        = each.value.retention_locked
+    }
   }
 
   dynamic "lifecycle_rule" {
@@ -74,7 +92,7 @@ resource "google_storage_bucket" "this" {
     for_each = each.value.versioning ? [1] : []
     content {
       condition {
-        days_since_noncurrent_time = 30
+        days_since_noncurrent_time = each.value.noncurrent_days
       }
       action {
         type = "Delete"
