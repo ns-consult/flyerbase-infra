@@ -1,0 +1,16 @@
+# Copy to production.tfvars and fill in; the state's two come from the bootstrap outputs.
+project_id     = "my-flyerbase-prod"
+region         = "us-central1"
+zones          = ["us-central1-a", "us-central1-b", "us-central1-c"]
+backup_region  = "us-east1"
+files_location = "US"
+state_bucket   = "my-flyerbase-prod-tofu-state"
+state_kms_key  = "projects/my-flyerbase-prod/locations/us-central1/keyRings/tofu-state/cryptoKeys/tofu-state"
+
+master_authorized_networks = [
+  { cidr_block = "203.0.113.0/24", display_name = "office" },
+]
+
+postgres_service_accounts = ["fb-acme-prod/flyerbase-pg"]
+# dns_domain        = "flyerbase.example"
+# platform_repo_url = "https://github.com/acme/platform.git"

@@ -30,3 +30,16 @@ output "cluster_annotations" {
     },
   )
 }
+
+output "bucket_settings" {
+  description = "How each bucket keeps its objects, for the tests of an env."
+  value = { for k, b in google_storage_bucket.this : k => {
+    location         = upper(b.location)
+    versioning       = b.versioning[0].enabled
+    force_destroy    = b.force_destroy
+    noncurrent_days  = var.buckets[k].versioning ? var.buckets[k].noncurrent_days : 0
+    soft_delete_days = coalesce(var.buckets[k].soft_delete_days, 7)
+    retention_days   = var.buckets[k].retention_days
+    retention_locked = try(b.retention_policy[0].is_locked, false)
+  } }
+}

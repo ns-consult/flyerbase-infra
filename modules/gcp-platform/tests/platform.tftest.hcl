@@ -82,3 +82,73 @@ run "no_owner_for_a_workload" {
 
   expect_failures = [var.workload_roles]
 }
+
+run "buckets_stay_as_they_were" {
+  command = plan
+
+  assert {
+    condition     = alltrue([for b in google_storage_bucket.this : upper(b.location) == "US-CENTRAL1" && length(b.retention_policy) == 0])
+    error_message = "without its own settings a bucket is in bucket_location and has no retention"
+  }
+
+  assert {
+    condition     = [for r in google_storage_bucket.this["storage"].lifecycle_rule : one(r.condition).days_since_noncurrent_time if one(r.action).type == "Delete"] == [30]
+    error_message = "old versions stay 30 days unless told otherwise"
+  }
+}
+
+run "a_protected_bucket_elsewhere" {
+  command = plan
+
+  variables {
+    buckets = {
+      backups = { versioning = true, location = "us-east1", noncurrent_days = 7, soft_delete_days = 0, retention_days = 14, retention_locked = true }
+      files   = {}
+    }
+  }
+
+  assert {
+    condition     = upper(google_storage_bucket.this["backups"].location) == "US-EAST1" && upper(google_storage_bucket.this["files"].location) == "US-CENTRAL1"
+    error_message = "one bucket is in the second region"
+  }
+
+  assert {
+    condition     = tonumber(google_storage_bucket.this["backups"].retention_policy[0].retention_period) == 1209600 && google_storage_bucket.this["backups"].retention_policy[0].is_locked
+    error_message = "14 days, locked"
+  }
+
+  assert {
+    condition     = google_storage_bucket.this["backups"].soft_delete_policy[0].retention_duration_seconds == 0
+    error_message = "no soft delete beside the versions"
+  }
+}
+
+run "retention_needs_versions" {
+  command = plan
+
+  variables {
+    buckets = { backups = { retention_days = 14 } }
+  }
+
+  expect_failures = [var.buckets]
+}
+
+run "a_lock_needs_a_time" {
+  command = plan
+
+  variables {
+    buckets = { backups = { versioning = true, retention_locked = true } }
+  }
+
+  expect_failures = [var.buckets]
+}
+
+run "soft_delete_has_limits" {
+  command = plan
+
+  variables {
+    buckets = { backups = { soft_delete_days = 3 } }
+  }
+
+  expect_failures = [var.buckets]
+}

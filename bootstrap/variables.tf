@@ -35,3 +35,15 @@ variable "image_repository_id" {
   type        = string
   default     = null
 }
+
+variable "hosted_repository" {
+  description = "GitHub repo (OWNER/NAME) whose main-branch workflows may push the hosted Flyerbase's dashboard image."
+  type        = string
+  default     = "ns-consult/flyerbase-cloud"
+}
+
+variable "hosted_repository_id" {
+  description = "Numeric id of hosted_repository, like image_repository_id."
+  type        = string
+  default     = "1518448623"
+}
