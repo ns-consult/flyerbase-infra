@@ -118,3 +118,22 @@ run "sandbox_pool_rejects_bad_sizes" {
 
   expect_failures = [var.sandbox_pool]
 }
+
+run "metrics_stay_off_by_default" {
+  command = plan
+
+  assert {
+    condition     = !google_container_cluster.this.monitoring_config[0].managed_prometheus[0].enabled && google_container_cluster.this.monitoring_config[0].enable_components == toset(["SYSTEM_COMPONENTS"])
+    error_message = "managed Prometheus bills each sample, so it is asked for"
+  }
+}
+
+run "state_metrics_need_managed_prometheus" {
+  command = plan
+
+  variables {
+    monitoring_components = ["SYSTEM_COMPONENTS", "POD"]
+  }
+
+  expect_failures = [var.monitoring_components]
+}

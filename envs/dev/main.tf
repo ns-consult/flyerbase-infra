@@ -89,7 +89,7 @@ module "platform" {
 
   # The model gateway in flyerbase-system, plus the hosted flyer demo's own
   # gateway (demo.flyer-base.com runs its agents on Gemini).
-  vertex_users = ["flyerbase-system/modelgw", "fb-demo-dev/modelgw"]
+  vertex_users = ["flyerbase-system/modelgw", "fb-demo-dev/modelgw", "flyerbase-cloud/flyerbase-cloud"]
 }
 
 provider "helm" {

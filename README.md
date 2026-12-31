@@ -31,6 +31,7 @@ modules/
 envs/
   local/              kind + Argo CD on your laptop
   dev/                shared dev on GKE: zonal, Spot, state in GCS encrypted with KMS
+  production/         an example to copy: regional, three zones, protected backups
 ```
 
 Every cluster module returns the same outputs (`name`, `endpoint`,
@@ -88,16 +89,23 @@ tofu -chdir=envs/dev output -json s3_key |
 
 and set the chart's `storage.bucket` and `archive.bucket` to the buckets' names (`tofu -chdir=envs/dev output buckets`).
 
+## Production
+
+[`envs/production`](envs/production/README.md) is an example to copy: a regional control
+plane, on-demand nodes in three zones, deletion protection, backups and the event log's
+archive in a second region, and metrics. Its README says which settings it needs and what it
+costs while idle, about $700 a month. Nothing in this repository applies it.
+
 ## State
 
-`envs/local` keeps local state. `envs/dev` keeps state in GCS (native locking)
-and encrypts it with OpenTofu state encryption, using a data key wrapped by
+`envs/local` keeps local state. `envs/dev` and `envs/production` keep state in GCS (native locking)
+and encrypt it with OpenTofu state encryption, using a data key wrapped by
 Cloud KMS. Plans are encrypted the same way.
 
 ## Tests
 
-`tofu -chdir=modules/gke-cluster test` and `tofu -chdir=modules/gcp-platform test`
-run offline against mocked providers. CI runs them with `validate`.
+`tofu test` in `modules/gke-cluster`, `modules/gcp-platform` and `envs/production`
+(`tofu -chdir=envs/production test`) runs offline against mocked providers. CI runs them with `validate`.
 
 ## Argo CD access to the flyerbase repo
 

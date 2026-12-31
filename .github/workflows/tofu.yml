@@ -22,6 +22,7 @@ jobs:
           - bootstrap
           - envs/local
           - envs/dev
+          - envs/production
     steps:
       - uses: actions/checkout@v4
       - uses: opentofu/setup-opentofu@v1
