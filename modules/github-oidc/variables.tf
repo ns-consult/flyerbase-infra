@@ -45,6 +45,7 @@ variable "apply_roles" {
     "roles/iam.serviceAccountUser",
     "roles/resourcemanager.projectIamAdmin",
     "roles/storage.admin",
+    "roles/storage.hmacKeyAdmin",
     "roles/dns.admin",
   ]
 }
