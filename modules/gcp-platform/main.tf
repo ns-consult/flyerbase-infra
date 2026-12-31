@@ -143,3 +143,14 @@ resource "google_project_iam_member" "vertex" {
   role    = "roles/aiplatform.user"
   member  = "${local.principal_prefix}/ns/${split("/", each.value)[0]}/sa/${split("/", each.value)[1]}"
 }
+
+# What else a workload may do in the project, as its own Kubernetes service account.
+resource "google_project_iam_member" "workload" {
+  for_each = merge([
+    for ksa, roles in var.workload_roles : { for role in roles : "${ksa}|${role}" => { ksa = ksa, role = role } }
+  ]...)
+
+  project = var.project_id
+  role    = each.value.role
+  member  = "${local.principal_prefix}/ns/${split("/", each.value.ksa)[0]}/sa/${split("/", each.value.ksa)[1]}"
+}
