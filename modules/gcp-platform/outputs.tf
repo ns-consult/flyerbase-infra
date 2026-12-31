@@ -31,6 +31,15 @@ output "cluster_annotations" {
   )
 }
 
+output "s3_key" {
+  description = "HMAC key for the buckets with s3, for the Secret that Flyerbase's chart reads (README)."
+  sensitive   = true
+  value = length(google_storage_hmac_key.s3) == 0 ? null : {
+    S3_ACCESS_KEY_ID     = google_storage_hmac_key.s3[0].access_id
+    S3_SECRET_ACCESS_KEY = google_storage_hmac_key.s3[0].secret
+  }
+}
+
 output "bucket_settings" {
   description = "How each bucket keeps its objects, for the tests of an env."
   value = { for k, b in google_storage_bucket.this : k => {

@@ -22,13 +22,13 @@ run "defaults" {
   }
 
   assert {
-    condition     = google_storage_bucket_iam_member.ksa["storage|flyerbase-system/storage-api|writer"].member == "principal://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/demo.svc.id.goog/subject/ns/flyerbase-system/sa/storage-api"
-    error_message = "writer binding should target the KSA principal"
+    condition     = length(google_storage_hmac_key.s3) == 1 && length(google_storage_bucket_iam_member.s3) == 2 && google_storage_bucket_iam_member.s3["storage"].bucket == "flyerbase-storage-demo" && google_storage_bucket_iam_member.s3["storage"].role == "roles/storage.objectUser"
+    error_message = "one S3 key can use both buckets"
   }
 
   assert {
-    condition     = google_storage_bucket_iam_member.ksa["events-archive|flyerbase-system/projection-rebuilder|reader"].role == "roles/storage.objectViewer"
-    error_message = "readers get objectViewer"
+    condition     = length(google_storage_bucket_iam_member.ksa) == 0
+    error_message = "no Kubernetes service account needs these buckets"
   }
 
   assert {
@@ -39,6 +39,32 @@ run "defaults" {
   assert {
     condition     = length(google_dns_managed_zone.this) == 0 && length(google_dns_managed_zone_iam_member.ksa) == 0
     error_message = "no DNS without dns_domain"
+  }
+}
+
+run "native_clients" {
+  command = plan
+
+  variables {
+    buckets = {
+      storage        = { writers = ["flyerbase-system/storage-api"] }
+      events-archive = { readers = ["flyerbase-system/projection-rebuilder"] }
+    }
+  }
+
+  assert {
+    condition     = length(google_storage_hmac_key.s3) == 0 && length(google_service_account.s3) == 0
+    error_message = "no key unless a bucket asks for one"
+  }
+
+  assert {
+    condition     = google_storage_bucket_iam_member.ksa["storage|flyerbase-system/storage-api|writer"].member == "principal://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/demo.svc.id.goog/subject/ns/flyerbase-system/sa/storage-api"
+    error_message = "writer binding should target the KSA principal"
+  }
+
+  assert {
+    condition     = google_storage_bucket_iam_member.ksa["events-archive|flyerbase-system/projection-rebuilder|reader"].role == "roles/storage.objectViewer"
+    error_message = "readers get objectViewer"
   }
 }
 

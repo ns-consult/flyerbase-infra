@@ -75,6 +75,20 @@ Argo CD gets the cloud facts it needs (bucket names, DNS zone) as annotations on
 its in-cluster cluster secret, so ApplicationSets in the flyerbase repo can read
 them with the cluster generator instead of hard-coding them.
 
+### The key for the buckets
+
+Flyerbase's Storage API, hosting and log archive read and write over the S3 API. The platform
+module makes one HMAC key that can use those buckets and nothing else. Put it where
+Flyerbase's chart looks for it (`storage.s3.credentialsSecret`):
+
+```sh
+tofu -chdir=envs/dev output -json s3_key |
+  jq -r 'to_entries[] | "\(.key)=\(.value)"' |
+  kubectl -n NAMESPACE create secret generic flyerbase-storage-s3 --from-env-file=/dev/stdin
+```
+
+and set the chart's `storage.bucket` and `archive.bucket` to the buckets' names (`tofu -chdir=envs/dev output buckets`).
+
 ## Production
 
 [`envs/production`](envs/production/README.md) is an example to copy: a regional control

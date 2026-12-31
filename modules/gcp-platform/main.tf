@@ -3,8 +3,9 @@
 #
 # IAM goes straight to Kubernetes service accounts through Workload Identity
 # Federation for GKE principals, so there are no Google service accounts to
-# impersonate and no keys. A pod running as KSA "storage-api" in namespace
-# "flyerbase-system" gets exactly the bucket roles listed for it here.
+# impersonate and no keys, with one exception. Flyerbase's Storage API, hosting
+# and log archive use the S3 API on every store, which Cloud Storage takes only
+# with an HMAC key. One key can use those buckets and nothing else.
 
 data "google_project" "this" {
   project_id = var.project_id
@@ -107,6 +108,33 @@ resource "google_storage_bucket_iam_member" "ksa" {
   bucket = google_storage_bucket.this[each.value.bucket].name
   role   = each.value.role
   member = local.ksa_principal[each.value.ksa]
+}
+
+locals {
+  s3_buckets = { for key, b in var.buckets : key => b if b.s3 }
+}
+
+resource "google_service_account" "s3" {
+  count = length(local.s3_buckets) > 0 ? 1 : 0
+
+  project      = var.project_id
+  account_id   = "${var.name}-s3"
+  display_name = "S3 API access to Flyerbase's buckets"
+}
+
+resource "google_storage_bucket_iam_member" "s3" {
+  for_each = local.s3_buckets
+
+  bucket = google_storage_bucket.this[each.key].name
+  role   = "roles/storage.objectUser"
+  member = "serviceAccount:${google_service_account.s3[0].email}"
+}
+
+resource "google_storage_hmac_key" "s3" {
+  count = length(local.s3_buckets) > 0 ? 1 : 0
+
+  project               = var.project_id
+  service_account_email = google_service_account.s3[0].email
 }
 
 resource "google_dns_managed_zone" "this" {
