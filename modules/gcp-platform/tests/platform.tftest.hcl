@@ -86,6 +86,29 @@ run "with_dns" {
   }
 }
 
+run "workload_roles" {
+  command = plan
+
+  variables {
+    workload_roles = { "fb-demo-dev/exporter" = ["roles/bigquery.jobUser", "roles/datastore.user"] }
+  }
+
+  assert {
+    condition     = length(google_project_iam_member.workload) == 2 && google_project_iam_member.workload["fb-demo-dev/exporter|roles/datastore.user"].member == "principal://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/demo.svc.id.goog/subject/ns/fb-demo-dev/sa/exporter"
+    error_message = "each role goes to the function's own KSA principal"
+  }
+}
+
+run "no_owner_for_a_workload" {
+  command = plan
+
+  variables {
+    workload_roles = { "fb-demo-dev/exporter" = ["roles/owner"] }
+  }
+
+  expect_failures = [var.workload_roles]
+}
+
 run "buckets_stay_as_they_were" {
   command = plan
 
