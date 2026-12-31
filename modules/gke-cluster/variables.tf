@@ -111,6 +111,28 @@ variable "deletion_protection" {
   default     = true
 }
 
+variable "managed_prometheus" {
+  description = "Collect Prometheus metrics in the cluster and keep them in Cloud Monitoring, which bills each sample. Off, bring a Prometheus of your own."
+  type        = bool
+  default     = false
+}
+
+variable "monitoring_components" {
+  description = "What GKE itself reports to Cloud Monitoring. The Kubernetes state ones, such as POD and DEPLOYMENT, need managed_prometheus."
+  type        = list(string)
+  default     = ["SYSTEM_COMPONENTS"]
+
+  validation {
+    condition     = contains(var.monitoring_components, "SYSTEM_COMPONENTS")
+    error_message = "monitoring_components needs SYSTEM_COMPONENTS."
+  }
+
+  validation {
+    condition     = var.managed_prometheus || length(var.monitoring_components) == 1
+    error_message = "monitoring_components beyond SYSTEM_COMPONENTS need managed_prometheus."
+  }
+}
+
 variable "labels" {
   description = "Labels applied to the cluster and nodes."
   type        = map(string)

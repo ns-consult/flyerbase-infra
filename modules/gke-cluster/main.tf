@@ -155,9 +155,9 @@ resource "google_container_cluster" "this" {
   }
 
   monitoring_config {
-    enable_components = ["SYSTEM_COMPONENTS"]
+    enable_components = var.monitoring_components
     managed_prometheus {
-      enabled = false
+      enabled = var.managed_prometheus
     }
   }
 

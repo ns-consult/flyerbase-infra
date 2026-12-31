@@ -37,3 +37,15 @@ output "workload_pool" {
 output "network" {
   value = google_compute_network.this.id
 }
+
+output "settings" {
+  description = "How the cluster is made, for the tests of an env."
+  value = {
+    zones               = google_container_cluster.this.node_locations
+    min_nodes           = google_container_node_pool.default.autoscaling[0].min_node_count * max(1, length(var.node_locations))
+    spot                = google_container_node_pool.default.node_config[0].spot
+    deletion_protection = google_container_cluster.this.deletion_protection
+    managed_prometheus  = google_container_cluster.this.monitoring_config[0].managed_prometheus[0].enabled
+    logging             = google_container_cluster.this.logging_config[0].enable_components
+  }
+}
