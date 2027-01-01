@@ -11,6 +11,7 @@ It creates:
 - a Workload Identity Federation pool for GitHub Actions, and two service accounts:
   `tofu-plan` (read-only, any workflow in this repo) and `tofu-apply` (only jobs in the
   protected `dev` GitHub environment)
+- A rule that keeps the output of hosted apps' functions out of Cloud Logging
 - Artifact Registry repository `flyerbase` (Docker) and an `image-push` service account
   that only the flyerbase repo's `main` branch workflows can use, through a second
   provider in the same pool
